@@ -25,7 +25,7 @@ const auth = new GoogleAuth({
 });
 
 async function getAccessToken() {
-    return "ya29.a0Aa7pCA-z1CZ87VtB-IeAppdmcAtHcsxMppLXAPZ4iAPYy9GOTjnYsG6cBcbbvqsD7pZmmFP4ijUmoGTKy6Ek_iynXIRs4d3z9bisFQsp7wv-FH0rvNZL1mKpjPhCKI4073xk8TIdpzO199-nEQCgI7FiqkpSPXi3gYKkhBg6FIAjb-lWiJ6v8eJuMiMUauUYqyyNIz5cNJgL2BNb02D5n2KSr2KwTdzYiRa6lLtxU35YSC2GOXk1UqjZznTtvWNp3Ku-DU2uOLW-mHoUhRspi7uLYvTXOwvuCSw8_Cm8jQhGY9MuiQgdwaE7htH2LrMDcAxmhQIwEt2KLUB7iCwoakkfdylEXnE3fnn8aCgYKAWkSARMSFQHGX2MiKQzO2AdomXTG4aIOSklXAQ0363";
+    return "<YOUR GCP ACCESS TOKEN HERE>";
 
   //const client = await auth.getClient();
   //const { token } = await client.getAccessToken();
