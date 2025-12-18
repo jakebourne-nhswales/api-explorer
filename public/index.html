@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Apigee API Explorer</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light p-4">
+<div class="container-fluid">
+  <div class="row">
+
+    <!-- SIDEBAR -->
+    <aside class="col-md-3">
+      <h5>Categories</h5>
+      <div id="category-filters" class="list-group mb-4"></div>
+    </aside>
+    
+
+    <!-- MAIN -->
+    <main class="col-md-9">
+      <div id="letters" class="mb-3"></div>
+      <div id="apis"></div>
+    </main>
+
+  </div>
+</div>
+
+<script>
+let allApis = [];
+let activeCategories = new Set(); // now a set for multi-selection
+
+/* ---------------- FETCH FROM BACKEND ---------------- */
+async function loadApis() {
+  const res = await fetch("/api/apis");
+  const data = await res.json();
+  allApis = Array.isArray(data) ? data : [];
+  render();
+}
+
+
+function updateURL() {
+  const params = new URLSearchParams();
+  if (activeCategories.size > 0) {
+    params.set("categories", [...activeCategories].join(","));
+  }
+  history.replaceState(null, "", "?" + params.toString());
+}
+
+function loadFromURL() {
+  const params = new URLSearchParams(window.location.search);
+  const cats = params.get("categories");
+  if (cats) {
+    cats.split(",").forEach(c => activeCategories.add(c));
+  }
+}
+
+
+
+/* ---------------- FILTER + GROUP ---------------- */
+function render() {
+  let filtered = [...allApis];
+
+  // AND logic: API must contain ALL selected categories
+  if (activeCategories.size > 0) {
+    filtered = filtered.filter(api =>
+      [...activeCategories].every(cat => api.categories.includes(cat))
+    );
+  }
+
+  filtered.sort((a, b) => a.title.localeCompare(b.title));
+
+  const groups = {};
+  filtered.forEach(api => {
+    const letter = api.title[0]?.toUpperCase() || "#";
+    groups[letter] = groups[letter] || [];
+    groups[letter].push(api);
+  });
+
+  renderLetters(groups);
+  renderApis(groups);
+  renderCategoryFilters();
+}
+
+
+
+
+/* ---------------- LETTER NAV ---------------- */
+function renderLetters(groups) {
+  const letters = Object.keys(groups).sort();
+  document.getElementById("letters").innerHTML =
+    letters.map(l =>
+      `<a href="#${l}" class="btn btn-outline-secondary btn-sm me-1">${l}</a>`
+    ).join("");
+}
+
+/* ---------------- API CARDS ---------------- */
+function renderApis(groups) {
+  document.getElementById("apis").innerHTML =
+    Object.keys(groups).sort().map(letter => `
+      <h4 id="${letter}" class="mt-4">${letter}</h4>
+      ${groups[letter].map(api => `
+        <div class="card mb-3">
+          <div class="card-body">
+            <h5>${api.title}</h5>
+            <p class="text-muted">${api.description}</p>
+            <div class="mb-2">
+              ${api.environments.map(env =>
+                `<span class="badge bg-secondary me-1">${env}</span>`
+              ).join("")}
+            </div>
+            <div>
+              ${api.categories.map(cat =>
+                `<span class="badge bg-info text-dark me-1" style="cursor:pointer;"
+                      onclick="toggleCategory('${cat}', !activeCategories.has('${cat}'))">
+                  ${cat}
+                </span>`
+              ).join("")}
+            </div>
+          </div>
+        </div>
+      `).join("")}
+    `).join("");
+}
+
+
+/* ---------------- CATEGORY FILTER ---------------- */
+function renderCategoryFilters() {
+  const allCategories = [...new Set(allApis.flatMap(a => a.categories))].sort();
+  const grouped = groupCategories(allCategories);
+
+  document.getElementById("category-filters").innerHTML = `
+    ${renderCategoryGroup("Status", grouped.status, "status")}
+    ${renderCategoryGroup("Sandbox Available", grouped.sandbox, "sandbox")}
+    ${renderCategoryGroup("Clinical Area", grouped.clinical, "clinical")}
+  `;
+}
+
+
+
+function renderCategoryGroup(title, categories, key) {
+  if (categories.length === 0) return "";
+
+  return `
+    <div class="mb-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0" style="cursor:pointer"
+            onclick="toggleGroup('${key}')">
+          ${title}
+        </h6>
+        <div>
+          <button class="btn btn-sm btn-link"
+                  onclick="selectGroup('${key}', true)">All</button>
+          <button class="btn btn-sm btn-link"
+                  onclick="selectGroup('${key}', false)">Clear</button>
+        </div>
+      </div>
+
+      <div id="group-${key}">
+        ${categories.map(cat => renderCategoryCheckbox(cat)).join("")}
+      </div>
+    </div>
+  `;
+}
+
+
+function renderCategoryCheckbox(cat) {
+  const count = categoryResultCount(cat);
+  const disabled = count === 0 && !activeCategories.has(cat);
+
+  return `
+    <div class="form-check">
+      <input class="form-check-input"
+             type="checkbox"
+             id="cat-${cat.replace(/\s+/g, "-")}"
+             ${activeCategories.has(cat) ? "checked" : ""}
+             ${disabled ? "disabled" : ""}
+             onchange="toggleCategory('${cat}', this.checked)">
+      <label class="form-check-label
+             ${disabled ? "text-muted" : ""}"
+             for="cat-${cat.replace(/\s+/g, "-")}">
+        ${cat} <span class="text-muted">(${count})</span>
+      </label>
+    </div>
+  `;
+}
+
+const collapsedGroups = new Set();
+
+function toggleGroup(key) {
+  const el = document.getElementById(`group-${key}`);
+  if (!el) return;
+
+  if (collapsedGroups.has(key)) {
+    el.style.display = "";
+    collapsedGroups.delete(key);
+  } else {
+    el.style.display = "none";
+    collapsedGroups.add(key);
+  }
+}
+
+
+
+
+function toggleCategory(cat, checked) {
+  if (checked) {
+    activeCategories.add(cat);
+  } else {
+    activeCategories.delete(cat);
+  }
+  updateURL();
+  render();
+}
+
+
+function selectGroup(key, select) {
+  const allCategories = [...new Set(allApis.flatMap(a => a.categories))];
+  const grouped = groupCategories(allCategories);
+
+  grouped[key].forEach(cat => {
+    if (select) {
+      activeCategories.add(cat);
+    } else {
+      activeCategories.delete(cat);
+    }
+  });
+
+  updateURL();
+  render();
+}
+
+
+function setCategory(cat) {
+  activeCategory = cat;
+  render();
+}
+
+
+function groupCategories(categories) {
+  const STATUS = new Set(["Dev", "SIT", "UAT", "Prod"]);
+  const SANDBOX = new Set(["Sandbox", "Try It Now"]);
+
+  const groups = {
+    status: [],
+    sandbox: [],
+    clinical: []
+  };
+
+  categories.forEach(cat => {
+    if (STATUS.has(cat)) {
+      groups.status.push(cat);
+    } else if (SANDBOX.has(cat)) {
+      groups.sandbox.push(cat);
+    } else {
+      groups.clinical.push(cat);
+    }
+  });
+
+  // Sort each group alphabetically
+  Object.keys(groups).forEach(key => groups[key].sort());
+
+  return groups;
+}
+
+
+function categoryResultCount(category) {
+  const testSet = new Set(activeCategories);
+  testSet.add(category);
+
+  return allApis.filter(api =>
+    [...testSet].every(cat => api.categories.includes(cat))
+  ).length;
+}
+
+
+
+/* ---------------- INIT ---------------- */
+loadApis();
+
+loadFromURL();
+</script>
+
+</body>
+</html>
