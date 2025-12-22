@@ -109,6 +109,7 @@ app.get("/api/apis", async (req, res) => {
           allApis.push({
             title: cleanTitle,
             description: doc?.description || "",
+            specId: doc?.specId || "notAvailable",
             environments: [environment],
             categories: categoriesForDoc,
             org
@@ -123,6 +124,7 @@ app.get("/api/apis", async (req, res) => {
           apiMap.set(api.title, {
             title: api.title,
             description: api.description,
+            specId: api.specId,
             environments: new Set(api.environments),
             categories: new Set(api.categories),
             orgs: new Set([api.org])
@@ -133,12 +135,14 @@ app.get("/api/apis", async (req, res) => {
           api.categories.forEach(c => entry.categories.add(c));
           entry.orgs.add(api.org);
           if (!entry.description && api.description) entry.description = api.description;
+          if (!entry.specId && api.specId) entry.specId = api.specId;
         }
       });
   
       const consolidatedApis = Array.from(apiMap.values()).map(api => ({
         title: api.title,
         description: api.description,
+        specId: api.specId,
         environments: Array.from(api.environments).sort(),
         categories: Array.from(api.categories).sort(),
         orgs: Array.from(api.orgs)

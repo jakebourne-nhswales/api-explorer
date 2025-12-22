@@ -102,7 +102,7 @@ function renderApis(groups) {
       ${groups[letter].map(api => `
         <div class="card mb-3">
           <div class="card-body">
-            <h5>${api.title}</h5>
+            <h5> <a href="https://apim-nonprod.developer.nhs.wales/swagger-view?api=${api.specId}">${api.title}</a> </h5>
             <p class="text-muted">${api.description}</p>
             <div class="mb-2">
               ${api.environments.map(env =>
